@@ -6,6 +6,17 @@ Research implementation of two finite constructions from [Przemysław Uznański�
 
 For N×N times N×2 on a 20-core Apple M4 Pro GPU, **direct beat MLX in all 50 native comparisons**. Median speedups ranged from 1.22× to 1.53× across sizes and precisions. In Python, direct won at every FP32 size by median speedup, but MLX was faster for FP16 through N = 2048.
 
+![Four charts of speedup by matrix size. Native direct stays above MLX for both precisions. Python direct crosses 1× at 4096 for FP16. Pair trails MLX at 8192 in all four charts.](benchmarks/m4-pro/speedup.png)
+
+Above the dashed 1× line, the kernel finishes faster than MLX. Each point shows the median speedup over five runs. The table counts individual wins across five sizes, two precisions and five runs.
+
+| Runner | Kernel | Wins vs MLX | Median speedup range |
+|---|---|---:|---:|
+| Native | Direct | **50/50** | **1.22×–1.53×** |
+| Native | Pair | 27/50 | 0.43×–1.31× |
+| Python | Direct | **35/50** | **0.92×–1.38×** |
+| Python | Pair | 1/50 | 0.37×–0.95× |
+
 The paired construction saves 15.6% of the tile multiplications. It beat native MLX consistently at N = 512 and 1024, but lost at N = 8192 in both precisions. At that size, pair writes 16 MiB of FP32 partials for a second dispatch to reduce. Direct writes the two results per row in one pass.
 
 See the [full comparison and measurements](benchmarks/m4-pro/) for MLX 0.32.5. These are synchronized call times on one machine. The native Metal paths reuse output buffers, so the results include differences in allocation and submission costs.
