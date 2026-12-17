@@ -2,6 +2,14 @@
 
 Research implementation of two finite constructions from [Przemysław Uznański’s paper](https://github.com/izulin/thinmatmul/blob/main/main.pdf). Includes native Metal and MLX array implementations.
 
+## M4 Pro results
+
+For N×N times N×2 on a 20-core Apple M4 Pro GPU, **direct beat MLX in all 50 native comparisons**. Median speedups ranged from 1.22× to 1.53× across sizes and precisions. In Python, direct won at every FP32 size by median speedup, but MLX was faster for FP16 through N = 2048.
+
+The paired construction saves 15.6% of the tile multiplications. It beat native MLX consistently at N = 512 and 1024, but lost at N = 8192 in both precisions. At that size, pair writes 16 MiB of FP32 partials for a second dispatch to reduce. Direct writes the two results per row in one pass.
+
+See the [full comparison and measurements](benchmarks/m4-pro/) for MLX 0.32.5. These are synchronized call times on one machine. The native Metal paths reuse output buffers, so the results include differences in allocation and submission costs.
+
 ## Native Metal benchmark (no Python)
 
 On Apple silicon with Xcode's Metal toolchain and Homebrew MLX installed, run from the repository root
@@ -19,7 +27,7 @@ The C/Objective-C driver dispatches precompiled Metal shaders. A small C++ bridg
 - `wall_ms` measures median host time including submission and completion. `speedup_vs_mlx` divides MLX wall time by the method's wall time. Above one means faster.
 - `gpu_ms` measures the median Metal command-buffer interval including the reduction for pair. MLX manages its own command buffers, so that field stays blank for MLX. Compare like-for-like using wall time.
 
-Both native builds linked locally with MLX 0.24.0 and 0.32.5. No GPU was exposed to the development process. Runtime correctness and speedup remain unverified.
+Both MLX 0.24.0 and 0.32.5 passed the native GPU accuracy checks at all ten size and precision combinations.
 
 ## Python benchmark on an M4 Pro
 
@@ -41,7 +49,7 @@ Each trial multiplies an N×N matrix by an N×2 matrix. The runner checks agains
 
 ### Validation status
 
-Both kernel bodies compiled offline for half and float with the Apple Metal compiler. The independent NumPy tile model passed basis and multi-tile tests. The development session had no accessible Metal device, so MLX JIT execution, GPU correctness and performance are still unverified. No measured speedup is claimed.
+Both kernel bodies compiled offline for half and float and passed the MLX JIT accuracy checks on the M4 Pro. The independent NumPy tile model passed basis and multi-tile tests.
 
 ```sh
 python3 check_metal.py  # requires the Apple Metal toolchain
@@ -83,4 +91,4 @@ Inputs are nonempty 2D matrices (m,k) and (k,n) with matching float32, float16, 
 
 Repeated pairs cost O(N² n) for square inputs. This does not implement the growing-width theorem, shared scan codes or Section 3’s short list construction. The proof’s parameters include a digit alphabet of 2³² and at least 16 digits, giving at least 2⁵¹² blocks in the stated narrow-panel construction. The demo scales those parameters down and makes no claim to preserve that bound. Temporary arrays can be large, especially for very wide left matrices. Prefer native MLX matmul for production until measured otherwise.
 
-The NumPy checks passed during development. The local MLX 0.32.5 import failed because Metal was unavailable, so GPU correctness and timing remain unverified.
+The array reference tests passed with NumPy and MLX 0.32.5. Both array examples above ran slower than MLX matmul on the M4 Pro.
