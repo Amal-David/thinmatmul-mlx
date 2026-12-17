@@ -10,6 +10,10 @@ The paired construction saves 15.6% of the tile multiplications. It beat native 
 
 See the [full comparison and measurements](benchmarks/m4-pro/) for MLX 0.32.5. These are synchronized call times on one machine. The native Metal paths reuse output buffers, so the results include differences in allocation and submission costs.
 
+### Does this speed up local MLX-LM generation?
+
+No. MLX-LM does not call these kernels. The 1.22×–1.53× result measures one dense matrix operation with exactly two input vectors. In [local Qwen3.5 tests](benchmarks/m4-pro/#mlx-lm-compatibility), decoding one token for one chat supplied one vector per projection. Batching two chats supplied two vectors, but both models used packed 4-bit weights and BF16 activations. Neither kernel supports that combination. No tokens-per-second gain was measured.
+
 ## Native Metal benchmark (no Python)
 
 On Apple silicon with Xcode's Metal toolchain and Homebrew MLX installed, run from the repository root

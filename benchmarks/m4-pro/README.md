@@ -29,6 +29,19 @@ Times are medians of the five run medians in milliseconds. Speedup is the median
 
 All accuracy checks passed. Maximum absolute errors across methods were 4.89e-4 (FP16) and 2.59e-6 (FP32) against the native CPU double reference, and 1.43e-3 and 9.54e-6 against Python's FP32 MLX reference.
 
+## MLX-LM compatibility
+
+On the same M4 Pro, MLX-LM 0.31.3 with MLX 0.32.0 ran two 4-bit mlx-community checkpoints. For each batch size (1 and 2), the test created a fresh prompt cache, processed eight copies of token ID 1 per sequence, then passed one more token per sequence with that cache. A Python wrapper counted calls to `mx.quantized_matmul` and recorded input shapes and quantization settings. All eight forward passes produced finite logits.
+
+| Model | Calls per forward pass | Input width (calls) | Calls supported by these kernels |
+|---|---:|---|---:|
+| Qwen3.5-2B-4bit | 187 | 2048 (163), 6144 (24) | 0 |
+| Qwen3.5-4B-4bit | 249 | 2560 (185), 4096 (32), 9216 (32) | 0 |
+
+Every counted call used BF16 activations and 4-bit weights in groups of 64. Activations had shape `[batch, tokens, width]`. A cached step for two sequences gives two vectors that could share weight reads. The current kernels require matching dense FP16 or FP32 inputs. Two successive tokens in a single chat also depend on each other, so ordinary decoding cannot process them together this way.
+
+These counts describe Python calls, not GPU dispatches or time spent. To test the idea for two concurrent chats, a kernel would need to read packed weights directly and beat MLX's quantized operation on these shapes. Measure both total tokens per second and per-chat latency after integration.
+
 ## Reproduce
 
 From the repository root, run the following once per repetition with a distinct output name. The native CSV files contain medians and errors. The Python JSON files also contain individual samples. The separate [Homebrew MLX 0.24.0 run](native-0.24.0.csv) is excluded from the table.
