@@ -1,8 +1,27 @@
 # Thin matrix multiplication on MLX
 
-Research implementation of two finite constructions from [Przemysław Uznański’s paper](https://github.com/izulin/thinmatmul/blob/main/main.pdf). Written in Python with MLX array operations.
+Research implementation of two finite constructions from [Przemysław Uznański’s paper](https://github.com/izulin/thinmatmul/blob/main/main.pdf). Includes native Metal and MLX array implementations.
 
-## Benchmark on an M4 Pro
+## Native Metal benchmark (no Python)
+
+On Apple silicon with Xcode's Metal toolchain and Homebrew MLX installed, run from the repository root
+
+```sh
+make -s -C native run > results.csv
+```
+
+For another native MLX installation, pass `-B MLX_ROOT=/path/to/prefix` to make. The prefix must contain include/mlx and lib/libmlx.dylib. Device and MLX version go to stderr. The runner needs a visible GPU.
+
+The C/Objective-C driver dispatches precompiled Metal shaders. A small C++ bridge calls MLX matmul on the GPU. Both paths use identical resident input values. The pair path includes a second Metal dispatch to sum partials. Both custom paths reuse output buffers, while the MLX call includes creation of the result array. These measurements describe call latency for the implementations as written.
+
+- Every output is checked against a double-precision CPU calculation before timing.
+- Six warmups precede 31 synchronized samples per method, rotating execution order. Tests cover FP16 and FP32 for N = 512 through 8192.
+- `wall_ms` measures median host time including submission and completion. `speedup_vs_mlx` divides MLX wall time by the method's wall time. Above one means faster.
+- `gpu_ms` measures the median Metal command-buffer interval including the reduction for pair. MLX manages its own command buffers, so that field stays blank for MLX. Compare like-for-like using wall time.
+
+Both native builds linked locally with MLX 0.24.0 and 0.32.5. No GPU was exposed to the development process. Runtime correctness and speedup remain unverified.
+
+## Python benchmark on an M4 Pro
 
 From the repository root on a Mac with Metal access, run
 
